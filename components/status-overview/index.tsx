@@ -85,29 +85,31 @@ function HistoryCalendar({
   if (days.length === 0) return null
 
   // Day -> incident card shown below, so a click on a bar jumps to the
-  // message that describes the change. Latest entry per day wins; prefer one
-  // whose status matches the day, since a same-day resolution would
-  // otherwise hide it. Dates are compared as UTC days: effectiveAt strings
-  // can carry an offset.
+  // message that describes the change. Prefer a same-day entry whose status
+  // matches the day (a same-day resolution would otherwise hide it), then
+  // the most recent entry; feed order alone would pick an older incident.
+  // Dates are compared as UTC days: effectiveAt strings can carry an offset.
   const utcDay = (iso: string) => new Date(iso).toISOString().slice(0, 10)
   const incidentIdByDay = new Map<string, number>()
   for (const day of days) {
-    const entriesOfDay = (incident: StatusIncident) =>
-      [incident.root, ...incident.followUps].filter(
-        (entry) => utcDay(entry.effectiveAt) === day.date
-      )
-    const match =
-      incidents.find((incident) =>
-        entriesOfDay(incident).some((entry) => entry.status === day.status)
-      ) ?? incidents.find((incident) => entriesOfDay(incident).length > 0)
-    if (match) incidentIdByDay.set(day.date, match.root.id)
+    const candidates = incidents.flatMap((incident) =>
+      [incident.root, ...incident.followUps]
+        .filter((entry) => utcDay(entry.effectiveAt) === day.date)
+        .map((entry) => ({ incident, entry }))
+    )
+    const statusMatch = candidates.filter((candidate) => candidate.entry.status === day.status)
+    const pick = (statusMatch.length > 0 ? statusMatch : candidates).toSorted(
+      (a, b) =>
+        Date.parse(b.entry.effectiveAt) - Date.parse(a.entry.effectiveAt) || b.entry.id - a.entry.id
+    )[0]
+    if (pick) incidentIdByDay.set(day.date, pick.incident.root.id)
   }
 
   return (
     <div className="overflow-x-clip">
       <p className="mb-2 text-muted-foreground text-xs">Last {days.length} days</p>
       <div className="flex gap-1">
-        {days.map((day) => {
+        {days.map((day, index) => {
           const label = `${formatDay(day.date)} — ${LEVEL_STYLES[day.status].headline}`
           const incidentId = incidentIdByDay.get(day.date)
           const bar = (
@@ -131,7 +133,14 @@ function HistoryCalendar({
               )}
               <span
                 aria-hidden
-                className="-top-7 -translate-x-1/2 pointer-events-none absolute left-1/2 z-10 text-nowrap rounded-md border border-border bg-popover px-2 py-0.5 text-muted-foreground text-xs opacity-0 shadow-sm transition-opacity group-hover:opacity-100"
+                className={cn(
+                  "-top-7 pointer-events-none absolute z-10 text-nowrap rounded-md border border-border bg-popover px-2 py-0.5 text-muted-foreground text-xs opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100",
+                  index === 0
+                    ? "left-0"
+                    : index === days.length - 1
+                      ? "right-0"
+                      : "-translate-x-1/2 left-1/2"
+                )}
               >
                 {label}
               </span>
