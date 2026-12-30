@@ -2,10 +2,8 @@ import "@/app/globals.css"
 import LayoutRoot from "@/app/layout-root"
 import Providers from "@/components/providers"
 import { Toaster } from "@/components/ui/sonner"
-import { getAuthSession } from "@/lib/auth/session"
 import type { Metadata, Viewport } from "next"
 import { Sofia_Sans } from "next/font/google"
-import { cookies } from "next/headers"
 
 const sofiaSans = Sofia_Sans({
   subsets: ["latin"],
@@ -76,20 +74,16 @@ export const viewport: Viewport = {
   initialScale: 1
 }
 
-export default async function RootLayout({
+export default function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const requestCookies = await cookies()
-  // RSCs need to pass cookies to getAuthSession
-  const session = await getAuthSession(requestCookies.toString())
-
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${sofiaSans.className} flex min-h-screen flex-col antialiased`}>
         <Providers>
-          <LayoutRoot session={session}>{children}</LayoutRoot>
+          <LayoutRoot>{children}</LayoutRoot>
           <Toaster />
         </Providers>
       </body>

@@ -3,20 +3,16 @@ import { getAuthAppUrl } from "@/lib/auth/auth-app-url"
 
 /**
  * Function to get session from auth app.
- * When called from RSC/APIs, cookies need to be passed.
- * @param cookies - Cookies to pass to the auth app
+ * Browser only: the server must not wait for the auth app to show the status.
+ * No custom headers, so the cross-origin GET needs no CORS preflight.
  * @returns User's session
  */
-export async function getAuthSession(cookies?: string): Promise<Session | null> {
+export async function getAuthSession(): Promise<Session | null> {
   try {
     const authAppUrl = getAuthAppUrl()
 
     const response = await fetch(`${authAppUrl}/api/auth/get-session`, {
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        ...(cookies ? { Cookie: cookies } : {})
-      }
+      credentials: "include"
     })
 
     if (!response.ok) {
